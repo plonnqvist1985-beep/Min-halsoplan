@@ -123,6 +123,14 @@ td,th{text-align:left;padding:9px 5px;border-bottom:1px solid var(--line);vertic
 th{color:var(--muted);font-weight:600}
 .meal{border-top:1px solid var(--line);padding:12px 0}
 .meal:first-of-type{border:0}
+.meal-picker{
+  background:#1c1114;
+  border:1px solid #4d222c;
+  border-radius:12px;
+  padding:11px 12px;
+  margin-bottom:12px;
+}
+.meal-picker label{margin-top:0;color:var(--text-bright);font-weight:600}
 .insulin-row{
   display:flex;
   align-items:center;
@@ -167,6 +175,7 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:20px}
 </header>
 <nav id="tabs">
   <button type="button" class="active" data-tab="today">Idag</button>
+  <button type="button" class="active" data-tab="week" hidden style="display:none"></button>
   <button type="button" data-tab="week">Veckan</button>
   <button type="button" data-tab="recipes">Recept</button>
   <button type="button" data-tab="progress">Vikt & mål</button>
@@ -190,7 +199,7 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:20px}
 
   <div class="card">
     <h2>Dagens måltider & Insulin</h2>
-    <p class="sub">Fyll i antal enheter (E) vid varje måltid för att spara statistiken automatiskt.</p>
+    <p class="sub">Byt huvudmåltid fritt bland alla rätter och egna recept nedan, och fyll i insulin (E) per måltid.</p>
     <div id="todayMeals"></div>
   </div>
 
@@ -335,7 +344,7 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:20px}
   </div>
 </section>
 </main>
-<footer>Min Hälsoplan · Version 5 · Matt svart & vinrött tema</footer>
+<footer>Min Hälsoplan · Version 6 · Matt svart & vinrött tema</footer>
 <script>
 const breakfast=[{name:"Milbona grekisk yoghurt",grams:"300 g",kcal:363},{name:"Blåbär eller hallon",grams:"100 g",kcal:50},{name:"Havregryn",grams:"30 g",kcal:111}];
 const snack=[{name:"Ägg",grams:"3 st",kcal:225},{name:"Äpple",grams:"150 g",kcal:78}];
@@ -374,21 +383,49 @@ function save(){
 }
 function dateKey(d=new Date()){return d.toISOString().slice(0,10)}
 function dayIndex(){return (new Date().getDay()+6)%7}
-function mealFor(id){return recipes.find(r=>r.id===id)||recipes[0]}
+
+function allMainMealOptions(){
+  const list=recipes.map(r=>({
+    id:r.id,
+    name:r.name,
+    kcal:r.kcal,
+    protein:r.protein,
+    items:r.items.map(x=>[x[0],x[1]])
+  }));
+  (db.custom||[]).forEach((c,idx)=>{
+    const cid="custom_"+idx;
+    list.push({
+      id:cid,
+      name:c.name+" (Eget)",
+      kcal:Number(c.kcal)||0,
+      protein:c.protein?Number(c.protein):null,
+      items:[[c.name, (c.grams||0)+" g"]]
+    });
+  });
+  return list;
+}
+
+function mealFor(id){
+  const opts=allMainMealOptions();
+  return opts.find(r=>r.id===id)||opts[0]||recipes[0];
+}
+
 function dayData(key=dateKey()){
   if(!db.checks[key]){
-    db.checks[key]={items:{},insulin:{},walk:false,workoutDone:false,workoutType:"Promenad",workoutAmount:"6 km",recovery:false};
+    db.checks[key]={items:{},insulin:{},walk:false,workoutDone:false,workoutType:"Promenad",workoutAmount:"6 km",recovery:false,selectedMealId:null};
   }
   if(!db.checks[key].items) db.checks[key].items={};
   if(!db.checks[key].insulin) db.checks[key].insulin={};
   if(!db.checks[key].workoutType) db.checks[key].workoutType="Promenad";
   return db.checks[key];
 }
+
 function fmtKg(val){
   const num=Number(val);
   if(isNaN(num)) return "0";
   return Number.isInteger(num)?String(num):num.toFixed(1);
 }
+
 function renderGoalDisplays(){
   const start=Number(db.settings.startWeight)||87;
   const goal=Number(db.settings.goalWeight)||72;
@@ -416,20 +453,27 @@ function populateWorkoutAmounts(type, selectedVal){
 }
 
 function renderToday(){
-  const key=dateKey(),d=dayData(key),idx=dayIndex(),r=mealFor(db.week[idx]);
+  const key=dateKey(),d=dayData(key),idx=dayIndex();
+  const activeMealId=d.selectedMealId||db.week[idx];
+  const r=mealFor(activeMealId);
+  const allOptions=allMainMealOptions();
+
   $("todayDate").textContent=new Date().toLocaleDateString("sv-SE",{weekday:"long",day:"numeric",month:"long"});
   const groups=[
-    {id:"frukost",title:"Frukost",items:breakfast},
-    {id:"mellanmal",title:"Mellanmål",items:snack},
-    {id:"huvudmal",title:"Huvudmåltid – "+r.name,items:r.items.map(x=>({name:x[0],grams:x[1],kcal:null}))},
-    {id:"kvallsmal",title:"Kvällsmål",items:evening}
+    {id:"frukost",title:"Frukost",items:breakfast,isMain:false},
+    {id:"mellanmal",title:"Mellanmål",items:snack,isMain:false},
+    {id:"huvudmal",title:"Huvudmåltid – "+r.name,items:r.items.map(x=>({name:x[0],grams:x[1],kcal:null})),isMain:true},
+    {id:"kvallsmal",title:"Kvällsmål",items:evening,isMain:false}
   ];
-  let html="",n=0,total=breakfast.concat(snack,evening).reduce((a,x)=>a+x.kcal,0)+r.kcal;
+  let html="",n=0,total=breakfast.concat(snack,evening).reduce((a,x)=>a+x.kcal,0)+(Number(r.kcal)||0);
   let insSum=0;
   groups.forEach((g,gi)=>{
     const insVal=d.insulin[g.id]!==undefined&&d.insulin[g.id]!==""?d.insulin[g.id]:"";
     if(insVal!=="") insSum+=Number(insVal)||0;
     html+=`<div class="meal"><h3>${g.title}</h3>`;
+    if(g.isMain){
+      html+=`<div class="meal-picker"><label for="todayMealSelect">Välj valfri rätt till dagens huvudmåltid</label><select id="todayMealSelect">${allOptions.map(opt=>`<option value="${opt.id}"${opt.id===r.id?" selected":""}>${opt.name} (${opt.kcal} kcal)</option>`).join("")}</select></div>`;
+    }
     g.items.forEach((it,j)=>{
       let id="g"+gi+"i"+j;n++;
       html+=`<label class="check"><input type="checkbox" data-check="${id}" ${d.items[id]?"checked":""}><span><b>${it.name}</b><small>${it.grams}${it.kcal!==null?" · cirka "+it.kcal+" kcal":""}</small></span></label>`;
@@ -437,6 +481,16 @@ function renderToday(){
     html+=`<div class="insulin-row"><label for="ins_${g.id}">Insulin (enheter):</label><input id="ins_${g.id}" data-insulin="${g.id}" type="number" step="0.5" min="0" max="100" placeholder="0" value="${insVal}"></div></div>`;
   });
   $("todayMeals").innerHTML=html;
+
+  const mealSel=$("todayMealSelect");
+  if(mealSel){
+    mealSel.addEventListener("change",()=>{
+      d.selectedMealId=mealSel.value;
+      save();
+      renderToday();
+    });
+  }
+
   $("todayMeals").querySelectorAll("[data-check]").forEach(el=>el.addEventListener("change",()=>{
     d.items[el.dataset.check]=el.checked;save();renderToday();
   }));
@@ -461,10 +515,11 @@ function renderToday(){
   $("dailyNote").value=d.note||"";
 }
 
-document.querySelectorAll("#tabs button").forEach(btn=>{
+document.querySelectorAll("#tabs button[data-tab]").forEach(btn=>{
   btn.addEventListener("click",()=>{
-    document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("active",b===btn));
-    document.querySelectorAll("main section").forEach(s=>s.classList.toggle("active",s.id===btn.dataset.tab));
+    const target=btn.dataset.tab;
+    document.querySelectorAll("#tabs button[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===target));
+    document.querySelectorAll("main section").forEach(s=>s.classList.toggle("active",s.id===target));
     window.scrollTo(0,0);
   });
 });
@@ -497,10 +552,14 @@ $("resetDay").addEventListener("click",()=>{
 });
 
 function renderWeek(){
-  $("weekList").innerHTML=db.week.map((id,i)=>`<div class="meal"><div class="row"><b>${days[i]}</b><span class="pill">${mealFor(id).kcal} kcal</span></div><label>Huvudmåltid</label><select data-day="${i}">${recipes.map(r=>`<option value="${r.id}" ${r.id===id?"selected":""}>${r.name}</option>`).join("")}</select><div class="sub">${mealFor(id).items.map(x=>x[0]+": "+x[1]).join(" · ")}</div></div>`).join("");
+  const allOptions=allMainMealOptions();
+  $("weekList").innerHTML=db.week.map((id,i)=>{
+    const cur=mealFor(id);
+    return `<div class="meal"><div class="row"><b>${days[i]}</b><span class="pill">${cur.kcal} kcal</span></div><label>Huvudmåltid</label><select data-day="${i}">${allOptions.map(r=>`<option value="${r.id}" ${r.id===cur.id?"selected":""}>${r.name}</option>`).join("")}</select><div class="sub">${cur.items.map(x=>x[0]+": "+x[1]).join(" · ")}</div></div>`;
+  }).join("");
   $("weekList").querySelectorAll("select").forEach(s=>s.addEventListener("change",()=>{db.week[+s.dataset.day]=s.value;save();renderWeek();renderToday()}));
 }
-$("autoWeek").addEventListener("click",()=>{let pool=["chicken","stroganoff","salmon","meatsauce","oven","pork","meatballs","beefsalad","sausage","patties"];db.week=pool.sort(()=>Math.random()-.5).slice(0,7);save();renderWeek();renderToday()});
+$("autoWeek").addEventListener("click",()=>{let pool=allMainMealOptions().map(r=>r.id);db.week=pool.sort(()=>Math.random()-.5).slice(0,7);save();renderWeek();renderToday()});
 $("clearWeek").addEventListener("click",()=>{db.week=defaultWeek.slice();save();renderWeek();renderToday()});
 
 function renderRecipes(){
@@ -508,9 +567,9 @@ function renderRecipes(){
   $("customList").innerHTML=db.custom.map(c=>`<p>${c.name}: ${c.grams} g · ${c.kcal} kcal · ${c.protein||"?"} g protein</p>`).join("");
 }
 $("saveCustom").addEventListener("click",()=>{
-  let c={name:$("customName").value,grams:+$("customGrams").value,kcal:+$("customKcal").value,protein:+$("customProtein").value};
+  let c={name:$("customName").value.trim(),grams:+$("customGrams").value,kcal:+$("customKcal").value,protein:+$("customProtein").value};
   if(!c.name||!c.grams||!c.kcal){alert("Fyll i namn, portionsvikt och kalorier.");return}
-  db.custom.push(c);save();renderRecipes();["customName","customGrams","customKcal","customProtein"].forEach(id=>$(id).value="");
+  db.custom.push(c);save();renderRecipes();renderWeek();renderToday();["customName","customGrams","customKcal","customProtein"].forEach(id=>$(id).value="");
 });
 
 function renderWeights(){
