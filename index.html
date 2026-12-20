@@ -335,7 +335,7 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:20px}
   </div>
 </section>
 </main>
-<footer>Min Hälsoplan · Version 4 · Matt svart & vinrött tema</footer>
+<footer>Min Hälsoplan · Version 5 · Matt svart & vinrött tema</footer>
 <script>
 const breakfast=[{name:"Milbona grekisk yoghurt",grams:"300 g",kcal:363},{name:"Blåbär eller hallon",grams:"100 g",kcal:50},{name:"Havregryn",grams:"30 g",kcal:111}];
 const snack=[{name:"Ägg",grams:"3 st",kcal:225},{name:"Äpple",grams:"150 g",kcal:78}];
@@ -461,7 +461,6 @@ function renderToday(){
   $("dailyNote").value=d.note||"";
 }
 
-// Navigationsflikar
 document.querySelectorAll("#tabs button").forEach(btn=>{
   btn.addEventListener("click",()=>{
     document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("active",b===btn));
@@ -580,15 +579,10 @@ $("exportInsulinCsvBtn").addEventListener("click",()=>{
   if(!entries.length){alert("Inga insulindoser hittades i valt intervall.");return}
   const sum=entries.reduce((a,x)=>a+x.units,0);
   const avg=(sum/entries.length).toFixed(1).replace(".",",");
-  let csv="Datum;Måltid;Insulin (enheter)
-";
-  entries.forEach(x=>{csv+=`${x.date};${x.meal};${x.units.toString().replace(".",",")}
-`});
-  csv+=`
-Medelvärde per injektion;;${avg}
-Totalt antal injektioner;;${entries.length}
-`;
-  const blob=new Blob(["﻿"+csv],{type:"text/csv;charset=utf-8;"});
+  let csv="Datum;Måltid;Insulin (enheter)\n";
+  entries.forEach(x=>{csv+=`${x.date};${x.meal};${x.units.toString().replace(".",",")}\n`});
+  csv+=`\nMedelvärde per injektion;;${avg}\nTotalt antal injektioner;;${entries.length}\n`;
+  const blob=new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8;"});
   const a=document.createElement("a");
   a.href=URL.createObjectURL(blob);
   a.download=`insulinrapport_${s||"start"}_till_${e||dateKey()}.csv`;
@@ -637,4 +631,5 @@ function init(){
 init();
 if("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("./sw.js").catch(()=>{});
 </script>
-</body></html>
+</body>
+</html>
