@@ -3,7 +3,7 @@
   "short_name": "Hälsoplan",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#0d1411",
-  "theme_color": "#101713",
+  "background_color": "#0e0e0e",
+  "theme_color": "#0e0e0e",
   "lang": "sv"
 }
