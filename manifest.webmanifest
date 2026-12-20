@@ -1,0 +1,9 @@
+{
+  "name": "Min Hälsoplan",
+  "short_name": "Hälsoplan",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0d1411",
+  "theme_color": "#101713",
+  "lang": "sv"
+}
