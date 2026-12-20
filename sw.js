@@ -1,4 +1,4 @@
-const CACHE='halsoplan-v6';
+const CACHE='halsoplan-v7';
 const FILES=['./','./index.html','./manifest.webmanifest'];
 self.addEventListener('install',e=>{
   self.skipWaiting();
