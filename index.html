@@ -34,7 +34,7 @@ button{cursor:pointer}button:active{transform:scale(.98)}.hidden{display:none!im
 </style>
 </head>
 <body>
-<header><div class="row"><div><h1>Min Hälsoplan</h1><div class="sub">Mat, rörelse och framsteg – på ett ställe</div></div><span class="pill">87 → 72 kg</span></div></header>
+<header><div class="row"><div><h1>Min Hälsoplan</h1><div class="sub">Mat, rörelse och framsteg – på ett ställe</div></div><span class="pill" id="weightBadge">87 → 72 kg</span></div></header>
 <nav id="tabs">
 <button class="active" data-tab="today">Idag</button><button data-tab="week">Veckan</button><button data-tab="recipes">Recept</button><button data-tab="progress">Vikt & mål</button><button data-tab="settings">Inställningar</button>
 </nav>
@@ -67,15 +67,20 @@ button{cursor:pointer}button:active{transform:scale(.98)}.hidden{display:none!im
  <button class="btn primary" id="saveCustom">Spara eget recept</button><div id="customList"></div></div>
 </section>
 <section id="progress">
- <div class="card"><h2>Viktutveckling</h2><div class="grid"><div class="stat"><span class="sub">Startvikt</span><strong>87 kg</strong></div><div class="stat"><span class="sub">Målvikt</span><strong>72 kg</strong></div></div>
+ <div class="card"><h2>Viktutveckling</h2><div class="grid"><div class="stat"><span class="sub">Startvikt</span><strong id="startWeightDisplay">87 kg</strong></div><div class="stat"><span class="sub">Målvikt</span><strong id="goalWeightDisplay">72 kg</strong></div></div>
  <label for="weightDate">Datum</label><input id="weightDate" type="date">
  <label for="weightValue">Morgonvikt (kg)</label><input id="weightValue" type="number" step=".1" placeholder="87.0">
  <button class="btn primary" id="addWeight">Spara vikt</button><div id="weightList"></div></div>
  <div class="card"><h2>Viktkurva</h2><div id="weightChart" class="muted">Lägg till vägningar för att se utvecklingen.</div></div>
 </section>
 <section id="settings">
- <div class="card"><h2>Dina mål</h2><label>Kalorimål per dag (preliminärt)</label><input id="calorieGoal" type="number" value="2000"><label>Promenadmål (km)</label><input id="walkGoal" type="number" step=".5" value="6"><button class="btn primary" id="saveSettings">Spara mål</button>
- <p class="sub">2 000 kcal är endast en startuppskattning, inte ett medicinskt ordinerat intag. Följ vikttrend, hunger, ork och återhämtning och justera vid behov.</p></div>
+ <div class="card"><h2>Dina mål</h2>
+ <label for="startWeight">Startvikt (kg)</label><input id="startWeight" type="number" step=".1" min="30" max="300" value="87">
+ <label for="goalWeight">Målvikt (kg)</label><input id="goalWeight" type="number" step=".1" min="30" max="300" value="72">
+ <label for="calorieGoal">Kalorimål per dag (preliminärt)</label><input id="calorieGoal" type="number" value="2000">
+ <label for="walkGoal">Promenadmål (km)</label><input id="walkGoal" type="number" step=".5" value="6">
+ <button class="btn primary" id="saveSettings">Spara mål</button>
+ <p class="sub">Uppdatera startvikt, målvikt, kalorier och promenadmål när din träningsfas eller målsättning förändras. 2 000 kcal är endast en startuppskattning, inte ett medicinskt ordinerat intag.</p></div>
  <div class="card"><h2>Prisjämförelse – Motala</h2><p class="sub">Version 1 innehåller manuell prisregistrering. Automatisk prisinhämtning från Willys, ICA Maxi, Lidl, Östenssons och Hemköp kräver att respektive butik gör prisdata tillgänglig. Appen hittar inte på priser.</p>
  <label>Butik</label><select id="store"><option>Willys</option><option>ICA Maxi</option><option>Lidl</option><option>Östenssons</option><option>Hemköp</option></select>
  <label>Produkt</label><input id="productName" placeholder="Exempel: kycklingfilé">
@@ -85,7 +90,7 @@ button{cursor:pointer}button:active{transform:scale(.98)}.hidden{display:none!im
  <div class="card"><h2>Data och säkerhetskopia</h2><p class="sub">Dina uppgifter sparas lokalt i webbläsaren på den här enheten.</p><div class="actions"><button class="btn" id="exportData">Exportera säkerhetskopia</button><label class="btn" for="importFile">Importera säkerhetskopia</label><input class="hidden" id="importFile" type="file" accept="application/json"></div><button class="btn danger" id="eraseData">Radera all lokal data</button></div>
 </section>
 </main>
-<footer>Min Hälsoplan · Version 1 · Gratis privat webbapp</footer>
+<footer>Min Hälsoplan · Version 2 · Gratis privat webbapp</footer>
 <script>
 const YOGURT={name:"Grekisk yoghurt Milbona",grams:300,kcal:363,protein:13.8};
 const breakfast=[{name:"Milbona grekisk yoghurt",grams:"300 g",kcal:363},{name:"Blåbär eller hallon",grams:"100 g",kcal:50},{name:"Havregryn",grams:"30 g",kcal:111}];
@@ -107,13 +112,22 @@ const defaultWeek=["chicken","stroganoff","salmon","meatsauce","oven","pork","me
 const days=["Måndag","Tisdag","Onsdag","Torsdag","Fredag","Lördag","Söndag"];
 const $=id=>document.getElementById(id);
 let db=JSON.parse(localStorage.getItem("healthPlanV1")||"{}");
-db.week=db.week||defaultWeek.slice();db.checks=db.checks||{};db.weights=db.weights||[];db.custom=db.custom||[];db.prices=db.prices||[];db.settings=db.settings||{calorieGoal:2000,walkGoal:6};
+db.week=db.week||defaultWeek.slice();db.checks=db.checks||{};db.weights=db.weights||[];db.custom=db.custom||[];db.prices=db.prices||[];
+db.settings=Object.assign({startWeight:87,goalWeight:72,calorieGoal:2000,walkGoal:6},db.settings||{});
 function save(){localStorage.setItem("healthPlanV1",JSON.stringify(db))}
 function dateKey(d=new Date()){return d.toISOString().slice(0,10)}
 function dayIndex(){return (new Date().getDay()+6)%7}
 function mealFor(id){return recipes.find(r=>r.id===id)||recipes[0]}
 function dayData(key=dateKey()){db.checks[key]=db.checks[key]||{items:{},walk:false,recovery:false};return db.checks[key]}
 function mealKcal(r){return r.kcal}
+function fmtKg(val){return Number.isInteger(val)?String(val):val.toFixed(1)}
+function renderGoalDisplays(){
+ const start=Number(db.settings.startWeight)||87;
+ const goal=Number(db.settings.goalWeight)||72;
+ $("startWeightDisplay").textContent=fmtKg(start)+" kg";
+ $("goalWeightDisplay").textContent=fmtKg(goal)+" kg";
+ $("weightBadge").textContent=fmtKg(start)+" → "+fmtKg(goal)+" kg";
+}
 function renderToday(){
  const key=dateKey(),d=dayData(key),idx=dayIndex(),r=mealFor(db.week[idx]);
  $("todayDate").textContent=new Date().toLocaleDateString("sv-SE",{weekday:"long",day:"numeric",month:"long"});
@@ -137,16 +151,34 @@ $("autoWeek").onclick=()=>{let pool=["chicken","stroganoff","salmon","meatsauce"
 $("clearWeek").onclick=()=>{db.week=defaultWeek.slice();save();renderWeek();renderToday()};
 function renderRecipes(){$("recipeList").innerHTML=recipes.map(r=>`<div class="meal"><div class="row"><h3>${r.name}</h3><span class="pill">ca ${r.kcal} kcal</span></div><div class="sub">Protein uppskattat: ${r.protein} g</div><table><tbody>${r.items.map(x=>`<tr><td>${x[0]}</td><td>${x[1]}</td></tr>`).join("")}</tbody></table></div>`).join("");$("customList").innerHTML=db.custom.map(c=>`<p>${c.name}: ${c.grams} g · ${c.kcal} kcal · ${c.protein||"?"} g protein</p>`).join("")}
 $("saveCustom").onclick=()=>{let c={name:$("customName").value,grams:+$("customGrams").value,kcal:+$("customKcal").value,protein:+$("customProtein").value};if(!c.name||!c.grams||!c.kcal){alert("Fyll i namn, portionsvikt och kalorier.");return}db.custom.push(c);save();renderRecipes();["customName","customGrams","customKcal","customProtein"].forEach(id=>$(id).value="")};
-function renderWeights(){$("weightList").innerHTML=db.weights.slice().reverse().map(w=>`<div class="row meal"><span>${w.date}</span><b>${w.value.toFixed(1)} kg</b></div>`).join("")||'<p class="sub">Inga vägningar sparade ännu.</p>';if(db.weights.length){let vals=db.weights.map(x=>x.value),min=Math.min(72,...vals),max=Math.max(87,...vals),range=Math.max(1,max-min);$("weightChart").innerHTML=db.weights.map(w=>`<div class="row" style="margin:9px 0"><span class="sub">${w.date}</span><div style="width:60%"><div class="progress"><span style="width:${Math.max(3,(w.value-min)/range*100)}%"></span></div></div><b>${w.value.toFixed(1)}</b></div>`).join("")}}
+function renderWeights(){
+ renderGoalDisplays();
+ $("weightList").innerHTML=db.weights.slice().reverse().map(w=>`<div class="row meal"><span>${w.date}</span><b>${w.value.toFixed(1)} kg</b></div>`).join("")||'<p class="sub">Inga vägningar sparade ännu.</p>';
+ if(db.weights.length){
+  let vals=db.weights.map(x=>x.value),goal=Number(db.settings.goalWeight)||72,start=Number(db.settings.startWeight)||87,min=Math.min(goal,...vals),max=Math.max(start,...vals),range=Math.max(1,max-min);
+  $("weightChart").innerHTML=db.weights.map(w=>`<div class="row" style="margin:9px 0"><span class="sub">${w.date}</span><div style="width:60%"><div class="progress"><span style="width:${Math.max(3,(w.value-min)/range*100)}%"></span></div></div><b>${w.value.toFixed(1)}</b></div>`).join("")
+ }
+}
 $("weightDate").value=dateKey();$("addWeight").onclick=()=>{let v=+$("weightValue").value;if(!v||v<30||v>300){alert("Ange en rimlig vikt.");return}db.weights.push({date:$("weightDate").value,value:v});db.weights.sort((a,b)=>a.date.localeCompare(b.date));save();$("weightValue").value="";renderWeights()};
-$("saveSettings").onclick=()=>{db.settings={calorieGoal:+$("calorieGoal").value,walkGoal:+$("walkGoal").value};save();alert("Målen är sparade.")};
+$("saveSettings").onclick=()=>{
+ let start=+$("startWeight").value,goal=+$("goalWeight").value,cal=+$("calorieGoal").value,walk=+$("walkGoal").value;
+ if(!start||start<30||start>300||!goal||goal<30||goal>300){alert("Ange en rimlig startvikt och målvikt.");return}
+ db.settings={startWeight:start,goalWeight:goal,calorieGoal:cal||2000,walkGoal:walk||6};
+ save();renderWeights();alert("Målen är sparade.")
+};
 function renderPrices(){$("priceList").innerHTML=db.prices.map((p,i)=>`<div class="meal"><div class="row"><b>${p.product}</b><span>${p.store}</span></div><div>${p.price.toFixed(2)} kr / ${p.weight} g · ${(p.price/p.weight*1000).toFixed(2)} kr/kg</div><button class="btn" data-del="${i}">Ta bort</button></div>`).join("")||'<p class="sub">Inga priser sparade.</p>';$("priceList").querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{db.prices.splice(+b.dataset.del,1);save();renderPrices()})}
 $("savePrice").onclick=()=>{let p={store:$("store").value,product:$("productName").value.trim(),price:+$("productPrice").value,weight:+$("productWeight").value};if(!p.product||p.price<=0||p.weight<=0){alert("Fyll i produkt, pris och vikt.");return}db.prices.push(p);save();renderPrices();["productName","productPrice","productWeight"].forEach(id=>$(id).value="")};
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll("main section").forEach(s=>s.classList.toggle("active",s.id===b.dataset.tab));window.scrollTo(0,0)});
 $("exportData").onclick=()=>{let blob=new Blob([JSON.stringify(db,null,2)],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="min-halsoplan-backup.json";a.click();URL.revokeObjectURL(a.href)};
 $("importFile").onchange=async e=>{try{db=JSON.parse(await e.target.files[0].text());save();location.reload()}catch{alert("Filen kunde inte läsas.")}};
 $("eraseData").onclick=()=>{if(confirm("Radera all sparad data på denna enhet?")){localStorage.removeItem("healthPlanV1");location.reload()}};
-function init(){ $("calorieGoal").value=db.settings.calorieGoal;$("walkGoal").value=db.settings.walkGoal;renderToday();renderWeek();renderRecipes();renderWeights();renderPrices()}
+function init(){
+ $("startWeight").value=db.settings.startWeight;
+ $("goalWeight").value=db.settings.goalWeight;
+ $("calorieGoal").value=db.settings.calorieGoal;
+ $("walkGoal").value=db.settings.walkGoal;
+ renderToday();renderWeek();renderRecipes();renderWeights();renderPrices()
+}
 init();
 if("serviceWorker" in navigator && location.protocol.startsWith("http"))navigator.serviceWorker.register("./sw.js").catch(()=>{});
 </script>
